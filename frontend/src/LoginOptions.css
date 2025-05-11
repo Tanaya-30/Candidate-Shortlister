@@ -1,0 +1,137 @@
+/* Main container with gradient background */
+.login-container {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  height: 100vh;
+  background: linear-gradient(145deg, #4e1b76, #0072ff); /* Gradient background */
+  font-family: 'Roboto', sans-serif;
+  padding: 0 30px;
+  overflow: hidden;
+}
+
+/* Left Section - Intro */
+.intro {
+  flex: 1;
+  max-width: 500px;
+  text-align: left;
+  color: white;
+  margin-right: 30px;
+}
+
+.intro-heading {
+  font-size: 38px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 15px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.intro p {
+  font-size: 18px;
+  color: #e0e0e0;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+/* Right Section - Login Card with Glassmorphism Effect */
+.login-card {
+  background: rgba(255, 255, 255, 0.2); /* Transparent white */
+  backdrop-filter: blur(15px); /* Blurring the background */
+  padding: 40px;
+  border-radius: 20px; /* Rounded corners */
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1); /* Shadow for 3D effect */
+  width: 300px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(-10px); /* Elevated for a floating effect */
+  transition: transform 0.3s ease, box-shadow 0.3s ease, backdrop-filter 0.3s ease;
+}
+
+/* Hover Effect to Increase Depth */
+.login-card:hover {
+  transform: translateY(-8px); /* Slight upward movement */
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.2); /* Deeper shadow on hover */
+  backdrop-filter: blur(20px); /* Slightly more blur on hover */
+}
+
+/* Text Styling */
+.select-login-type {
+  font-size: 20px;
+  color: #fff;
+  margin-bottom: 30px;
+  font-weight: 500;
+}
+
+/* Button Styling */
+.login-btn {
+  width: 100%;
+  padding: 18px;
+  font-size: 18px;
+  font-weight: 600;
+  border-radius: 50px;
+  border: none;
+  cursor: pointer;
+  margin-bottom: 20px;
+  transition: all 0.3s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  outline: none;
+  background: linear-gradient(145deg, #6a2e8c, #8e4e9e); /* Gradient for buttons */
+  color: white;
+}
+
+.login-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+  background: linear-gradient(145deg, #7b3e9f, #9f5f9f);
+}
+
+.login-btn:active {
+  transform: scale(1.02);
+}
+
+/* HR Login Button */
+.login-btn.hr {
+  background: linear-gradient(145deg, #6a2e8c, #8e4e9e);
+  color: white;
+}
+
+.login-btn.hr:hover {
+  background: linear-gradient(145deg, #7b3e9f, #9f5f9f);
+}
+
+/* Candidate Login Button */
+.login-btn.candidate {
+  background: linear-gradient(145deg, #2196f3, #1976d2);
+  color: white;
+}
+
+.login-btn.candidate:hover {
+  background: linear-gradient(145deg, #1976d2, #1565c0);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .login-container {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .intro {
+    max-width: 100%;
+    text-align: center;
+    margin-right: 0;
+  }
+
+  .login-card {
+    width: 100%;
+    margin-top: 20px;
+  }
+}

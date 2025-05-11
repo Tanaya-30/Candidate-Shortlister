@@ -1,160 +1,442 @@
+
 // const express = require("express");
 // const mysql = require("mysql2");
 // const bodyParser = require("body-parser");
+// const bcrypt = require("bcryptjs");
+// const cors = require("cors");
+// const multer = require("multer");
 // const path = require("path");
-// const crypto = require("crypto"); // Import Node.js crypto module
+// const fs = require("fs");
+// const util = require("util");
 
 // const app = express();
-
+// //app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // // Middleware
+// app.use(cors());
 // app.use(bodyParser.urlencoded({ extended: true }));
 // app.use(express.json());
-// app.use(express.static(path.join(__dirname)));
+// app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
-// // Connect to MySQL
+// // Create uploads directory if it doesn't exist
+// if (!fs.existsSync("uploads")) {
+//     fs.mkdirSync("uploads");
+// }
+
+// // MySQL connection
 // const db = mysql.createPool({
 //     host: "localhost",
-//     user: "root",  // Change if needed
-//     password: "system",  // Change if needed
-//     database: "candidates"
+//     user: "root",
+//     password: "Tanaya", // Replace with your actual MySQL password
+//     database: "resume"
 // });
 
-// // Check MySQL connection
-// db.query("SELECT 1", (err) => {
-//     if (err) {
-//         console.error("Database connection failed:", err);
-//     } else {
-//         console.log("✅ Connected to MySQL Database!");
+// // Promisify db query for async/await
+// const query = util.promisify(db.query).bind(db);
+
+// // Encrypt password (using bcrypt)
+// async function encryptPassword(password) {
+//     const salt = await bcrypt.genSalt(10);
+//     const hashedPassword = await bcrypt.hash(password, salt);
+//     return hashedPassword;
+// }
+
+// // Set up multer for file upload
+// const storage = multer.diskStorage({
+//     destination: function (req, file, cb) {
+//         cb(null, "uploads/");
+//     },
+//     filename: function (req, file, cb) {
+//         const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1E9);
+//         cb(null, file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname));
 //     }
 // });
 
-// // Serve the HTML form
-// app.get("/", (req, res) => {
-//     res.sendFile(path.join(__dirname, "index.html"));
-// });
+// const upload = multer({ storage: storage });
 
-// // Password Encryption Function
-// function encryptPassword(password) {
-//     return crypto.createHash("sha256").update(password).digest("hex");
-// }
-
-// // Handle form submission
-// app.post("/submit", (req, res) => {
+// // Candidate Sign Up and Login
+// app.post("/candidate/submit", async (req, res) => {
 //     const { c_name, c_mail, c_pass } = req.body;
 
 //     if (!c_mail || !c_pass) {
-//         return res.status(400).send("⚠️ Email and password are required!");
+//         return res.status(400).json({ success: false, message: "⚠️ Email and password are required!" });
 //     }
 
-//     const encryptedPass = encryptPassword(c_pass);
+//     const encryptedPass = await encryptPassword(c_pass);
 
 //     if (c_name) {
-//         // Sign Up (Insert new user)
-//         const query = "INSERT INTO candid (c_mail, c_name, c_pass) VALUES (?, ?, ?)";
-//         db.query(query, [c_mail, c_name, encryptedPass], (err) => {
-//             if (err) {
-//                 console.error("❌ Signup Error:", err);
-//                 return res.status(500).send("⚠️ Error signing up!");
-//             }
-//             res.send("✅ Account created successfully!");
-//         });
+//         // Candidate Sign Up
+//         try {
+//             const result = await query("INSERT INTO candid (c_mail, c_name, c_pass) VALUES (?, ?, ?)", [c_mail, c_name, encryptedPass]);
+//             res.json({ success: true, message: "✅ Candidate account created successfully!" });
+//         } catch (err) {
+//             console.error("❌ Candidate Signup Error:", err);
+//             return res.status(400).json({ success: false, message: "⚠️ Email already exists!" });
+//         }
 //     } else {
-//         // Login (Check if user exists)
-//         const query = "SELECT * FROM candid WHERE c_mail = ? AND c_pass = ?";
-//         db.query(query, [c_mail, encryptedPass], (err, result) => {
-//             if (err) {
-//                 console.error("❌ Login Error:", err);
-//                 return res.status(500).send("⚠️ Error logging in!");
-//             }
-
+//         // Candidate Login
+//         try {
+//             const result = await query("SELECT * FROM candid WHERE c_mail = ?", [c_mail]);
 //             if (result.length > 0) {
-//                 res.send("✅ Login successful!");
+//                 const match = await bcrypt.compare(c_pass, result[0].c_pass);
+//                 if (match) {
+//                     res.json({
+//                         success: true,
+//                         message: "✅ Login successful!",
+//                         redirect: "/candidate/dashboard",
+//                         user: {
+//                             id: result[0].id,
+//                             email: result[0].c_mail,
+//                             name: result[0].c_name,
+//                             type: "candidate"
+//                         }
+//                     });
+//                 } else {
+//                     res.status(401).json({ success: false, message: "❌ Invalid password!" });
+//                 }
 //             } else {
-//                 res.send("❌ Invalid credentials!");
-//                 document.getElementById("text").innerText = "Updated text!";
+//                 res.status(401).json({ success: false, message: "❌ Invalid email!" });
 //             }
-//         });
+//         } catch (err) {
+//             console.error("❌ Candidate Login Error:", err);
+//             return res.status(500).json({ success: false, message: "⚠️ Error logging in!" });
+//         }
 //     }
 // });
 
-// // Start server
+// // Candidate Profile Endpoint with file upload
+// // Candidate Profile Endpoint with file upload
+// app.post("/candidate/profile", upload.single("aadharPdf"), async (req, res) => {
+//     const { c_mail, full_name, phone_no, linkedin_url } = req.body;
+//     const aadharPdfPath = req.file ? req.file.path : null;
+
+//     // Check for missing fields
+//     if (!c_mail || !full_name || !phone_no || !linkedin_url || !aadharPdfPath) {
+//         return res.status(400).json({ success: false, message: "⚠️ All profile fields are required!" });
+//     }
+
+//     try {
+//         // Check if the candidate already exists in the database
+//         const candidateResult = await query("SELECT * FROM candid WHERE c_mail = ?", [c_mail]);
+//         if (candidateResult.length === 0) {
+//             return res.status(404).json({ success: false, message: "❌ Candidate not found!" });
+//         }
+
+//         // Insert or update the candidate profile in the database
+//         const queryStr = `
+//             INSERT INTO candidate_profile (c_mail, full_name, phone_no, linkedin_url, aadhar_path)
+//             VALUES (?, ?, ?, ?, ?)
+//             ON DUPLICATE KEY UPDATE 
+//                 full_name = ?, phone_no = ?, linkedin_url = ?, aadhar_path = ?
+//         `;
+
+//         await query(queryStr, [c_mail, full_name, phone_no, linkedin_url, aadharPdfPath, full_name, phone_no, linkedin_url, aadharPdfPath]);
+
+//         res.json({ success: true, message: "✅ Profile saved successfully!" });
+//     } catch (err) {
+//         console.error("❌ Candidate Profile Error:", err);
+//         return res.status(500).json({ success: false, message: "⚠️ Error saving profile!" });
+//     }
+// });
+
+
+// // Candidate Resume Endpoint
+// app.post("/candidate/resume", async (req, res) => {
+//     const { cid, c_mail, education, experience, skills } = req.body;
+
+//     if (!cid || !c_mail || !education || !experience || !skills) {
+//         return res.status(400).json({ success: false, message: "⚠️ All resume fields are required!" });
+//     }
+
+//     const queryStr = `
+//         INSERT INTO candidate_resume (cid, c_mail, education, experience, skills)
+//         VALUES (?, ?, ?, ?, ?)
+//         ON DUPLICATE KEY UPDATE
+//             education = VALUES(education),
+//             experience = VALUES(experience),
+//             skills = VALUES(skills)
+//     `;
+//     try {
+//         await query(queryStr, [cid, c_mail, education, experience, skills]);
+//         res.json({ success: true, message: "✅ Resume saved successfully!" });
+//     } catch (err) {
+//         console.error("❌ Resume Save Error:", err);
+//         return res.status(500).json({ success: false, message: "⚠️ Error saving resume!" });
+//     }
+// });
+
+// // HR Sign Up and Login
+// app.post("/hr/submit", async (req, res) => {
+//     const { hr_name, hr_mail, hr_pass, company_name } = req.body;
+
+//     if (!hr_mail || !hr_pass) {
+//         return res.status(400).json({ success: false, message: "⚠️ Email and password are required!" });
+//     }
+
+//     const encryptedPass = await encryptPassword(hr_pass);
+
+//     if (hr_name && company_name) {
+//         // HR Sign Up
+//         try {
+//             await query("INSERT INTO company (Name, Email, Password_, Company_Name) VALUES (?, ?, ?, ?)", [hr_name, hr_mail, encryptedPass, company_name]);
+//             res.json({ success: true, message: "✅ HR account created successfully!" });
+//         } catch (err) {
+//             console.error("❌ HR Signup Error:", err);
+//             return res.status(400).json({ success: false, message: "⚠️ Email already exists!" });
+//         }
+//     } else {
+//         // HR Login
+//         try {
+//             const result = await query("SELECT * FROM company WHERE Email = ?", [hr_mail]);
+//             if (result.length > 0) {
+//                 const match = await bcrypt.compare(hr_pass, result[0].Password_);
+//                 if (match) {
+//                     res.json({
+//                         success: true,
+//                         message: "✅ HR Login successful!",
+//                         redirect: "/hr/dashboard",
+//                         user: {
+//                             id: result[0].HR_ID,
+//                             email: result[0].Email,
+//                             name: result[0].Name,
+//                             company: result[0].Company_Name,
+//                             type: "hr"
+//                         }
+//                     });
+//                 } else {
+//                     res.status(401).json({ success: false, message: "❌ Invalid password!" });
+//                 }
+//             } else {
+//                 res.status(401).json({ success: false, message: "❌ Invalid email!" });
+//             }
+//         } catch (err) {
+//             console.error("❌ HR Login Error:", err);
+//             return res.status(500).json({ success: false, message: "⚠️ Error logging in!" });
+//         }
+//     }
+// });
+
 // const PORT = 3000;
-// app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
+// app.listen(PORT, () => console.log(`🚀 Backend running on http://localhost:${PORT}`));
 const express = require("express");
 const mysql = require("mysql2");
 const bodyParser = require("body-parser");
+const bcrypt = require("bcryptjs");
+const cors = require("cors");
+const multer = require("multer");
 const path = require("path");
-const crypto = require("crypto");
+const fs = require("fs");
+const util = require("util");
+const session = require("express-session");
 
 const app = express();
 
 // Middleware
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(express.json());
-app.use(express.static(path.join(__dirname)));
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use(
+  cors({
+    origin: "http://localhost:3001", // Frontend port
+    credentials: true,
+  })
+);
 
-// Connect to MySQL
-const db = mysql.createPool({
-    host: "localhost",
-    user: "root",
-    password: "system",
-    database: "candidates"
-});
+// Session Configuration
+app.use(
+  session({
+    secret: "b2c839c2f7aeb09d1b86cf5d6f3e8b9a6b2d8e14adcf6e86b2b87be7fece63cd",
+    resave: false,
+    saveUninitialized: true,
+    cookie: { secure: false }, // Change to true with HTTPS
+  })
+);
 
-// Check MySQL connection
-db.query("SELECT 1", (err) => {
-    if (err) console.error("❌ Database connection failed:", err);
-    else console.log("✅ Connected to MySQL Database!");
-});
-
-// Serve the HTML form
-app.get("/", (req, res) => {
-    res.sendFile(path.join(__dirname, "index.html"));
-});
-
-// Password Encryption Function
-function encryptPassword(password) {
-    return crypto.createHash("sha256").update(password).digest("hex");
+// Create uploads directory if not exists
+if (!fs.existsSync("uploads")) {
+  fs.mkdirSync("uploads");
 }
 
-// Handle Login/Signup
-app.post("/submit", (req, res) => {
-    const { c_name, c_mail, c_pass } = req.body;
-
-    if (!c_mail || !c_pass) {
-        return res.json({ success: false, message: "⚠️ Email and password are required!" });
-    }
-
-    const encryptedPass = encryptPassword(c_pass);
-
-    if (c_name) {
-        // Sign Up
-        const query = "INSERT INTO candid (c_mail, c_name, c_pass) VALUES (?, ?, ?)";
-        db.query(query, [c_mail, c_name, encryptedPass], (err) => {
-            if (err) {
-                console.error("❌ Signup Error:", err);
-                return res.json({ success: false, message: "⚠️ Email already exists!" });
-            }
-            res.json({ success: true, message: "✅ Account created successfully!" });
-        });
-    } else {
-        // Login
-        const query = "SELECT * FROM candid WHERE c_mail = ? AND c_pass = ?";
-        db.query(query, [c_mail, encryptedPass], (err, result) => {
-            if (err) {
-                console.error("❌ Login Error:", err);
-                return res.json({ success: false, message: "⚠️ Error logging in!" });
-            }
-
-            if (result.length > 0) {
-                res.json({ success: true, message: "✅ Login successful!", redirect: "/dashboard.html" });
-            } else {
-                res.json({ success: false, message: "❌ Invalid email or password!" });
-            }
-        });
-    }
+// MySQL connection pool
+const db = mysql.createPool({
+  host: "localhost",
+  user: "root",
+  password: "Tanaya", // Change as needed
+  database: "resume",
 });
 
-// Start server
+// Promisify query
+const query = util.promisify(db.query).bind(db);
+
+// Password utilities
+async function encryptPassword(password) {
+  const salt = await bcrypt.genSalt(10);
+  return await bcrypt.hash(password, salt);
+}
+
+function isValidPassword(password) {
+  const regex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*])[A-Za-z\d!@#$%^&*]{8,}$/;
+  return regex.test(password);
+}
+
+// Multer storage setup
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, "uploads/");
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname));
+  },
+});
+const upload = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    if (path.extname(file.originalname) !== ".pdf") {
+      return cb(new Error("Only PDF files are allowed!"));
+    }
+    cb(null, true);
+  },
+});
+
+// ➤ Candidate Signup/Login
+app.post("/candidate/submit", async (req, res) => {
+  const { c_name, c_mail, c_pass } = req.body;
+
+  if (!c_mail || !c_pass) {
+    return res.status(400).json({ success: false, message: "Email and password are required!" });
+  }
+
+  if (!isValidPassword(c_pass)) {
+    return res.status(400).json({
+      success: false,
+      message: "Password must be at least 8 characters with a number and special character.",
+    });
+  }
+
+  const encryptedPass = await encryptPassword(c_pass);
+
+  if (c_name) {
+    try {
+      await query("INSERT INTO candid (c_mail, c_name, c_pass) VALUES (?, ?, ?)", [
+        c_mail,
+        c_name,
+        encryptedPass,
+      ]);
+      res.json({ success: true, message: "Candidate account created!" });
+    } catch (err) {
+      console.error("Signup Error:", err);
+      return res.status(400).json({ success: false, message: "Email already exists!" });
+    }
+  } else {
+    try {
+      const result = await query("SELECT * FROM candid WHERE c_mail = ?", [c_mail]);
+      if (result.length > 0) {
+        const match = await bcrypt.compare(c_pass, result[0].c_pass);
+        if (match) {
+          req.session.user = {
+            id: result[0].id,
+            email: result[0].c_mail,
+            name: result[0].c_name,
+            type: "candidate",
+          };
+          res.json({
+            success: true,
+            message: "Login successful!",
+            user: req.session.user,
+            redirect: "/candidate/dashboard",
+          });
+        } else {
+          res.status(401).json({ success: false, message: "Invalid password!" });
+        }
+      } else {
+        res.status(401).json({ success: false, message: "Invalid email!" });
+      }
+    } catch (err) {
+      console.error("Login Error:", err);
+      return res.status(500).json({ success: false, message: "Error logging in!" });
+    }
+  }
+});
+
+// ➤ Save Candidate Profile
+app.post("/candidate/profile", upload.single("aadharPdf"), async (req, res) => {
+  const { full_name, phone_no, linkedin_url } = req.body;
+  const c_mail = req.session.user ? req.session.user.email : null;
+  const aadharPdfPath = req.file ? req.file.path : null;
+
+  if (!c_mail || !full_name || !phone_no || !linkedin_url || !aadharPdfPath) {
+    return res.status(400).json({ success: false, message: "All fields required!" });
+  }
+
+  try {
+    const existing = await query("SELECT * FROM candid WHERE c_mail = ?", [c_mail]);
+    if (existing.length === 0) {
+      return res.status(404).json({ success: false, message: "Candidate not found!" });
+    }
+
+    const sql = `
+      INSERT INTO candidate_profile (c_mail, full_name, phone_no, linkedin_url, aadhar_path)
+      VALUES (?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE 
+        full_name = ?, phone_no = ?, linkedin_url = ?, aadhar_path = ?
+    `;
+
+    await query(sql, [
+      c_mail,
+      full_name,
+      phone_no,
+      linkedin_url,
+      aadharPdfPath,
+      full_name,
+      phone_no,
+      linkedin_url,
+      aadharPdfPath,
+    ]);
+
+    res.json({ success: true, message: "Profile saved!" });
+  } catch (err) {
+    console.error("Profile Error:", err);
+    res.status(500).json({ success: false, message: "Error saving profile!" });
+  }
+});
+
+// ➤ Save Resume Section
+app.post("/candidate/resume", async (req, res) => {
+  const { education, skills, experience } = req.body;
+  const c_mail = req.session.user ? req.session.user.email : null;
+
+  if (!c_mail) {
+    return res.status(401).json({ success: false, message: "Login required!" });
+  }
+
+  const sql = `
+    INSERT INTO candidate_resume (c_mail, education, experience, skills)
+    VALUES (?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE
+      education = VALUES(education),
+      experience = VALUES(experience),
+      skills = VALUES(skills)
+  `;
+
+  try {
+    await query(sql, [c_mail, education, experience, skills]);
+    res.json({ success: true, message: "Resume saved!" });
+  } catch (err) {
+    console.error("Resume Error:", err);
+    res.status(500).json({ success: false, message: "Error saving resume!" });
+  }
+});
+
+// ➤ Logout Route
+app.post("/logout", (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return res.status(500).json({ success: false, message: "Error logging out!" });
+    }
+    res.json({ success: true, message: "Logged out successfully!", redirectTo: "/login/candidate" });
+  });
+});
+
+// Start Server
 const PORT = 3000;
-app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`🚀 Backend running on http://localhost:${PORT}`));
