@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{ name }}'s Resume</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 40px;
+            background: #f7f9fc;
+            color: #333;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        h1, h2 {
+            color: #0077cc;
+            margin-bottom: 10px;
+        }
+
+        .info p {
+            margin: 5px 0;
+        }
+
+        ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .section {
+            margin-top: 30px;
+        }
+
+        .tagline {
+            font-style: italic;
+            color: #555;
+            margin-top: -10px;
+        }
+
+        .highlight {
+            color: #00aa88;
+            font-weight: bold;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: #888;
+            margin-top: 40px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>{{ name }}</h1>
+        <p class="tagline">An enthusiastic tech explorer on a mission to turn code into magic ✨</p>
+
+        <div class="info">
+            <p><strong>Email:</strong> {{ email }}</p>
+            <p><strong>Phone:</strong> {{ phone }}</p>
+        </div>
+
+        <div class="section">
+            <h2>Education</h2>
+            <p>{{ education }}</p>
+        </div>
+
+        <div class="section">
+            <h2>Experience</h2>
+            <p>{{ experience }}</p>
+            <p class="highlight">"I believe real learning begins where the comfort zone ends."</p>
+        </div>
+
+        <div class="section">
+            <h2>Skills</h2>
+            <ul>
+                {% for skill in skills %}
+                <li>{{ skill }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div class="section">
+            <h2>Why Me?</h2>
+            <!-- <p>{{ why_me }}</p>  -->
+             <!-- to take data from db and then add that fetched to why  me section it will be displayed -->
+            <p>I’m not just another developer. I’m a problem-solver, a curious learner, and a team player who brings <span class="highlight">positive energy</span> to every room (and repo!).</p>
+            <p>When I code, I don’t just write logic — I craft experiences. 💻🚀</p>
+        </div>
+
+        <div class="footer">
+            Let’s build something amazing together!
+        </div>
+    </div>
+</body>
+</html>
