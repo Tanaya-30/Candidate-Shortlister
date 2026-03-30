@@ -1,5 +1,4 @@
-
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
 import "./Dashboard.css";
 import DownloadResumeDialog from "./DownloadResumeDialog.js";
@@ -251,40 +250,51 @@ const BuildResume = () => {
   );
 };
 
-
 function JobOpportunities() {
-  const jobs = [
-    {
-      title: "Frontend Developer",
-      company: "Adobe",
-      location: "San Jose, CA",
-      description:
-        "Join Adobe to build cutting-edge UI components for creative software. React and JavaScript skills required.",
-    },
-    {
-      title: "Backend Developer",
-      company: "Netflix",
-      location: "Los Gatos, CA",
-      description:
-        "Help Netflix scale its backend services and improve data processing. Experience with Node.js and AWS is essential.",
-    },
-  ];
+  const [jobs, setJobs] = useState([]);
+
+  useEffect(() => {
+    fetch("http://localhost:3000/jobs")
+      .then(res => res.json())
+      .then(data => setJobs(data));
+  }, []);
+
+  const applyJob = async (jobId) => {
+    const res = await fetch("http://localhost:3000/apply-job", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({ job_id: jobId }),
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      alert("Application Status: " + data.status);
+    } else {
+      alert("Already applied or error");
+    }
+  };
 
   return (
-    <div className="jobs">
-      {jobs.map((job, index) => (
-        <div className="job-card" key={index}>
-          <h3>{job.title}</h3>
-          <p><strong>Company:</strong> {job.company}</p>
+    <div>
+      {jobs.map(job => (
+        <div key={job.job_id} className="job-card">
+          <h3>{job.job_title}</h3>
+          <p><strong>Company:</strong> {job.Company_Name}</p>
           <p><strong>Location:</strong> {job.location}</p>
-          <p>{job.description}</p>
-          <button className="apply-now-btn">Apply Now</button>
+          <p>{job.skills_required}</p>
+
+          <button onClick={() => applyJob(job.job_id)}>
+            Apply
+          </button>
         </div>
       ))}
     </div>
   );
 }
-
 function TrackApplications() {
   const applications = [
     {

@@ -25,6 +25,7 @@ const HRLogin = ({ setIsLoggedIn, setUser }) => {
         const res = await fetch("http://localhost:3000/hr/submit", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify({
                 hr_name: isSignup ? name : "",
                 hr_mail: email,

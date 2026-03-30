@@ -1,6 +1,4 @@
 
-
-
 const express = require("express");
 const mysql = require("mysql2");
 const bodyParser = require("body-parser");
@@ -33,7 +31,10 @@ app.use(
     secret: "b2c839c2f7aeb09d1b86cf5d6f3e8b9a6b2d8e14adcf6e86b2b87be7fece63cd",
     resave: false,
     saveUninitialized: true,
-    cookie: { secure: false }, // Change to true with HTTPS
+    cookie: { secure: false,
+      sameSite: "lax"
+     },
+     // Change to true with HTTPS
   })
 );
 
@@ -177,20 +178,22 @@ app.post("/hr/submit", async (req, res) => {
             const result = await query("SELECT * FROM company WHERE Email = ?", [hr_mail]);
             if (result.length > 0) {
                 const match = await bcrypt.compare(hr_pass, result[0].Password_);
-                if (match) {
-                    res.json({
-                        success: true,
-                        message: "✅ HR Login successful!",
-                        redirect: "/hr/dashboard",
-                        user: {
-                            id: result[0].HR_ID,
-                            email: result[0].Email,
-                            name: result[0].Name,
-                            company: result[0].Company_Name,
-                            type: "hr"
-                        }
-                    });
-                } else {
+               if (match) {
+
+   
+    req.session.user = {
+        id: result[0].HR_ID,
+        email: result[0].Email,
+        type: "hr"
+    };
+
+    res.json({
+        success: true,
+        message: "✅ HR Login successful!",
+        redirect: "/hr/dashboard",
+        user: req.session.user
+    });
+}else {
                     res.status(401).json({ success: false, message: "❌ Invalid password!" });
                 }
             } else {
@@ -326,7 +329,191 @@ app.post("/logout", (req, res) => {
     res.json({ success: true, message: "Logged out successfully!", redirectTo: "/login/candidate" });
   });
 });
+// ➤ Add Job (HR)
+app.post("/hr/add-job", async (req, res) => {
+  const { title, location, description } = req.body;
+  const hrId = req.session.user?.id;
 
+  if (!hrId) {
+    return res.status(401).json({ success: false, message: "Unauthorized" });
+  }
+
+  try {
+    await query(
+      `INSERT INTO job_description 
+      (job_title, location, salary_range, skills_required, experience_required, HR_ID, is_active) 
+      VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      [title, location, "Not specified", description, "Not specified", hrId]
+    );
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Add Job Error:", err);
+    res.status(500).json({ success: false });
+  }
+});
+
+
+// ➤ Get Jobs (ONLY that HR)
+app.get("/hr/jobs", async (req, res) => {
+  const hrId = req.session.user?.id;
+
+  if (!hrId) {
+    return res.status(401).json([]);
+  }
+
+  try {
+    const jobs = await query(
+      `SELECT j.*, c.Company_Name 
+       FROM job_description j
+       JOIN company c ON j.HR_ID = c.HR_ID
+       WHERE j.HR_ID = ? AND j.is_active = 1`,
+      [hrId]
+    );
+
+    res.json(jobs);
+  } catch (err) {
+    console.error("Fetch Jobs Error:", err);
+    res.status(500).json([]);
+  }
+});
+
+
+// ➤ Delete Job
+app.delete("/hr/delete-job/:id", async (req, res) => {
+  const jobId = req.params.id;
+  const hrId = req.session.user?.id;
+
+  if (!hrId) {
+    return res.status(401).json({ success: false });
+  }
+
+  try {
+    await query(
+      "DELETE FROM job_description WHERE job_id = ? AND HR_ID = ?",
+      [jobId, hrId]
+    );
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Delete Job Error:", err);
+    res.status(500).json({ success: false });
+  }
+});
+
+// ➤ Get ALL jobs for candidate
+app.get("/jobs", async (req, res) => {
+  try {
+    const jobs = await query(`
+      SELECT j.*, c.Company_Name 
+      FROM job_description j
+      JOIN company c ON j.HR_ID = c.HR_ID
+      WHERE j.is_active = 1
+    `);
+
+    res.json(jobs);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json([]);
+  }
+});
+// ➤ Apply Job
+app.post("/apply-job", async (req, res) => {
+  const { job_id } = req.body;
+  const user = req.session.user;
+
+  if (!user || !user.email) {
+    return res.status(401).json({ success: false });
+  }
+
+  const c_mail = user.email;
+
+  try {
+    // 1️⃣ Get candidate resume
+    const candidate = await query(
+      "SELECT skills, experience FROM candidate_resume WHERE c_mail = ?",
+      [c_mail]
+    );
+
+    if (candidate.length === 0) {
+      return res.json({ success: false, message: "Resume not found" });
+    }
+
+    const userSkills = candidate[0].skills.toLowerCase();
+    const userExp = candidate[0].experience.toLowerCase();
+
+    // 2️⃣ Get job details
+    const job = await query(
+      "SELECT skills_required, experience_required, HR_ID FROM job_description WHERE job_id = ?",
+      [job_id]
+    );
+
+    const jobSkills = job[0].skills_required.toLowerCase();
+    const jobExp = job[0].experience_required.toLowerCase();
+    const hrId = job[0].HR_ID;
+
+    // 3️⃣ Matching logic
+    let score = 0;
+
+    // Skill matching
+    const skillWords = jobSkills.split(",");
+    skillWords.forEach(skill => {
+      if (userSkills.includes(skill.trim())) {
+        score += 2;
+      }
+    });
+
+    // Experience matching (basic)
+    if (userExp.includes(jobExp)) {
+      score += 3;
+    }
+
+    // 4️⃣ Decide status
+    let status = "Applied";
+
+    if (score >= 5) {
+      status = "Shortlisted";
+    } else if (score <= 2) {
+      status = "Rejected";
+    }
+
+    // 5️⃣ Save to DB
+    await query(
+      `INSERT INTO applications (job_id, c_mail, HR_ID, status)
+       VALUES (?, ?, ?, ?)`,
+      [job_id, c_mail, hrId, status]
+    );
+
+    res.json({ success: true, status });
+
+  } catch (err) {
+    console.error("Apply Job Error:", err);
+    res.status(500).json({ success: false });
+  }
+});
+//applicants
+app.get("/hr/applicants", async (req, res) => {
+  const hrId = req.session.user?.id;
+
+  if (!hrId) {
+    return res.status(401).json([]);
+  }
+
+  try {
+    const data = await query(`
+      SELECT a.*, j.job_title, r.skills, r.experience
+      FROM applications a
+      JOIN job_description j ON a.job_id = j.job_id
+      JOIN candidate_resume r ON a.c_mail = r.c_mail
+      WHERE a.HR_ID = ?
+    `, [hrId]);
+
+    res.json(data); // ✅ direct DB data
+  } catch (err) {
+    console.error(err);
+    res.status(500).json([]);
+  }
+});
 // Start Server
 const PORT = 3000;
 app.listen(PORT, () => console.log(`🚀 Backend running on http://localhost:${PORT}`));
